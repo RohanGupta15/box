@@ -309,7 +309,9 @@ async function deleteNote(id) {
 document.querySelector("#titleInput").addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
     e.preventDefault();
-    document.querySelector("#bodyEditor").focus();
+    // Ctrl+Enter saves from here too, so a note that's only a title takes one press.
+    if (e.ctrlKey || e.metaKey) addNote();
+    else document.querySelector("#bodyEditor").focus();
   }
 });
 
