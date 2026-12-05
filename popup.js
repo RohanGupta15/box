@@ -214,41 +214,49 @@ async function render() {
 
 /* ─── Actions ─── */
 
+// One save at a time, so holding Ctrl+Enter or pressing Save again while a slow save runs doesn't save the note twice.
+let saving = false;
 async function addNote() {
-  const titleInput = document.querySelector("#titleInput");
-  const bodyEditor = document.querySelector("#bodyEditor");
-  const title = titleInput.value.trim();
-  const rawBody = sanitizeHtml(bodyEditor.innerHTML).trim();
-  const body = hasBody(rawBody) ? rawBody : "";
+  if (saving) return;
+  saving = true;
+  try {
+    const titleInput = document.querySelector("#titleInput");
+    const bodyEditor = document.querySelector("#bodyEditor");
+    const title = titleInput.value.trim();
+    const rawBody = sanitizeHtml(bodyEditor.innerHTML).trim();
+    const body = hasBody(rawBody) ? rawBody : "";
 
-  if (!title && !body) return;
+    if (!title && !body) return;
 
-  const notes = await getNotes();
-  const existing = notes.find((n) => n.id === editingId);
-  if (existing) {
-    // The editor tidies stored HTML (e.g. & to &amp;), so compare the tidied form or an unchanged re-save counts as an edit.
-    if (existing.title !== title || sanitizeHtml(existing.body).trim() !== body) existing.updatedAt = new Date().toISOString();
-    existing.title = title;
-    existing.body = body;
-  } else {
-    notes.unshift({
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      title,
-      body,
-      createdAt: new Date().toISOString(),
-    });
+    const notes = await getNotes();
+    const existing = notes.find((n) => n.id === editingId);
+    if (existing) {
+      // The editor tidies stored HTML (e.g. & to &amp;), so compare the tidied form or an unchanged re-save counts as an edit.
+      if (existing.title !== title || sanitizeHtml(existing.body).trim() !== body) existing.updatedAt = new Date().toISOString();
+      existing.title = title;
+      existing.body = body;
+    } else {
+      notes.unshift({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        title,
+        body,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    await saveNotes(notes);
+    await startNewNote();
+    await switchTab("list");
+
+    // Focus lands on the saved note so the keyboard carries on from it, clearing a search that hides it.
+    const selector = `.note-card[data-id="${(existing ?? notes[0]).id}"]`;
+    if (!document.querySelector(selector)) {
+      document.querySelector("#searchInput").value = "";
+      await render();
+    }
+    document.querySelector(selector)?.focus();
+  } finally {
+    saving = false; // a failed save lets the next press try again
   }
-  await saveNotes(notes);
-  await startNewNote();
-  await switchTab("list");
-
-  // Focus lands on the saved note so the keyboard carries on from it, clearing a search that hides it.
-  const selector = `.note-card[data-id="${(existing ?? notes[0]).id}"]`;
-  if (!document.querySelector(selector)) {
-    document.querySelector("#searchInput").value = "";
-    await render();
-  }
-  document.querySelector(selector)?.focus();
 }
 
 let editingId = null;
@@ -309,7 +317,9 @@ async function deleteNote(id) {
 document.querySelector("#titleInput").addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
     e.preventDefault();
-    document.querySelector("#bodyEditor").focus();
+    // Ctrl+Enter saves from here too, so a note that's only a title takes one press.
+    if (e.ctrlKey || e.metaKey) addNote();
+    else document.querySelector("#bodyEditor").focus();
   }
 });
 
