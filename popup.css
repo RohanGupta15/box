@@ -493,6 +493,25 @@
     color: var(--color-danger);
 }
 
+/* ─── Contrast Themes ─── */
+/* A contrast theme swaps Box's colors for its own, so focus, the open tab and buttons that are on, shown only by color, use its Highlight. */
+@media (forced-colors: active) {
+    .note-title-input:focus,
+    .editor-wrapper:focus-within {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+    }
+
+    .nav-item.active::after {
+        background: Highlight;
+    }
+
+    .tb-btn.active {
+        background: Highlight;
+        color: HighlightText;
+    }
+}
+
 /* The list panel has no side padding of its own, so inset the search box to line up with the cards. */
 .search-input {
     width: calc(100% - 2 * var(--space-lg));
